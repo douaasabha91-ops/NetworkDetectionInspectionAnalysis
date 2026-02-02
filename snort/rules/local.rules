@@ -1,0 +1,115 @@
+# ============================================
+# Snort 2 Local Rules
+# Network Detection, Inspection, and Analysis Lab
+# ============================================
+
+# ============================================
+# ICMP Detection Rules
+# ============================================
+
+# ICMP Echo Request (Ping)
+alert icmp any any -> $HOME_NET any (msg:"ICMP Echo Request (Ping)"; itype:8; sid:1000001; rev:1;)
+
+# ICMP Echo Reply
+alert icmp $HOME_NET any -> any any (msg:"ICMP Echo Reply"; itype:0; sid:1000002; rev:1;)
+
+# Ping Sweep Detection
+alert icmp any any -> $HOME_NET any (msg:"ICMP Ping Sweep Detected"; itype:8; threshold:type both, track by_src, count 5, seconds 10; sid:1000003; rev:1; priority:2;)
+
+# Ping of Death (oversized ICMP)
+alert icmp any any -> $HOME_NET any (msg:"Possible Ping of Death Attack"; dsize:>1000; sid:1000004; rev:1; priority:1;)
+
+# ICMP Timestamp Request
+alert icmp any any -> $HOME_NET any (msg:"ICMP Timestamp Request - Reconnaissance"; itype:13; sid:1000005; rev:1;)
+
+# ICMP Address Mask Request
+alert icmp any any -> $HOME_NET any (msg:"ICMP Address Mask Request"; itype:17; sid:1000006; rev:1;)
+
+# ICMP Flood Detection
+alert icmp any any -> $HOME_NET any (msg:"ICMP Flood Attack Detected"; threshold:type both, track by_src, count 50, seconds 10; sid:1000007; rev:1; priority:1;)
+
+# ============================================
+# DoS/DDoS Detection Rules
+# ============================================
+
+# TCP SYN Flood Detection
+alert tcp any any -> $HOME_NET 80 (msg:"Possible TCP SYN Flood Attack"; flags:S; threshold:type both, track by_dst, count 70, seconds 10; sid:1000010; rev:1; priority:1;)
+
+# HTTP Flood Detection
+alert tcp any any -> $HTTP_SERVERS 80 (msg:"HTTP Flood Attack Detected"; flags:S,A; content:"GET"; depth:3; threshold:type both, track by_src, count 30, seconds 10; sid:1000011; rev:1; priority:1;)
+
+# Slowloris Attack Detection
+alert tcp any any -> $HTTP_SERVERS 80 (msg:"Possible Slowloris Attack - Partial HTTP Request"; content:"X-a|3a|"; sid:1000012; rev:1; priority:2;)
+
+# UDP Flood Detection
+alert udp any any -> $HOME_NET any (msg:"UDP Flood Attack Detected"; threshold:type both, track by_dst, count 100, seconds 5; sid:1000013; rev:1; priority:1;)
+
+# LAND Attack Detection (src=dst)
+alert ip any any -> $HOME_NET any (msg:"LAND Attack Detected - Source equals Destination"; sameip; sid:1000015; rev:1; priority:1;)
+
+# TCP RST Flood
+alert tcp any any -> $HOME_NET any (msg:"TCP RST Flood Detected"; flags:R; threshold:type both, track by_src, count 50, seconds 10; sid:1000016; rev:1; priority:2;)
+
+# ============================================
+# SSH Brute Force Detection Rules
+# ============================================
+
+# SSH Connection Attempt
+alert tcp any any -> $SSH_SERVERS 22 (msg:"SSH Connection Attempt"; content:"SSH-"; depth:4; sid:1000020; rev:1;)
+
+# SSH Brute Force Detection
+alert tcp any any -> $SSH_SERVERS 22 (msg:"SSH Brute Force Attack - Multiple Connection Attempts"; flags:S; threshold:type both, track by_src, count 5, seconds 60; sid:1000021; rev:1; priority:1;)
+
+# SSH Version Banner
+alert tcp $SSH_SERVERS 22 -> any any (msg:"SSH Server Version Banner"; content:"SSH-"; depth:4; sid:1000022; rev:1;)
+
+# Rapid SSH Authentication Failures
+alert tcp any any -> $SSH_SERVERS 22 (msg:"Rapid SSH Connections - Possible Automated Attack"; flags:S; threshold:type both, track by_src, count 10, seconds 30; sid:1000023; rev:1; priority:2;)
+
+# ============================================
+# Port Scanning Detection Rules
+# ============================================
+
+# TCP SYN Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP SYN Port Scan Detected"; flags:S; threshold:type both, track by_src, count 15, seconds 5; sid:1000030; rev:1; priority:2;)
+
+# TCP Connect Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP Connect Scan Detected"; flags:S; threshold:type both, track by_src, count 20, seconds 10; sid:1000031; rev:1; priority:2;)
+
+# TCP FIN Scan Detection (Stealth)
+alert tcp any any -> $HOME_NET any (msg:"TCP FIN Scan Detected - Stealth Scan"; flags:F; sid:1000032; rev:1; priority:2;)
+
+# TCP XMAS Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP XMAS Scan Detected"; flags:FPU; sid:1000033; rev:1; priority:2;)
+
+# TCP NULL Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP NULL Scan Detected"; flags:0; sid:1000034; rev:1; priority:2;)
+
+# UDP Port Scan Detection
+alert udp any any -> $HOME_NET any (msg:"UDP Port Scan Detected"; threshold:type both, track by_src, count 20, seconds 10; sid:1000035; rev:1; priority:2;)
+
+# Nmap OS Detection
+alert tcp any any -> $HOME_NET any (msg:"Nmap OS Detection Probe"; flags:SFPU; sid:1000036; rev:1; priority:2;)
+
+# ACK Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP ACK Scan Detected"; flags:A; threshold:type both, track by_src, count 20, seconds 10; sid:1000037; rev:1; priority:2;)
+
+# ============================================
+# Web Application Rules
+# ============================================
+
+# HTTP Request to Protected Server
+alert tcp any any -> $HTTP_SERVERS 80 (msg:"HTTP Request to Protected Server"; content:"GET"; depth:3; sid:1000040; rev:1;)
+
+# HTTP POST Request
+alert tcp any any -> $HTTP_SERVERS 80 (msg:"HTTP POST Request"; content:"POST"; depth:4; sid:1000041; rev:1;)
+
+# ============================================
+# General Anomaly Rules
+# ============================================
+
+# Fragmented ICMP
+alert icmp any any -> $HOME_NET any (msg:"Fragmented ICMP Packet - Possible Evasion"; fragbits:M; sid:1000050; rev:1; priority:2;)
+
+# TCP with Urgent Flag
+alert tcp any any -> $HOME_NET any (msg:"TCP Packet with Urgent Flag"; flags:U; sid:1000051; rev:1;)

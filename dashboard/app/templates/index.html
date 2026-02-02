@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - Snort IDS Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-yellow: #eab308;
+            --accent-red: #ef4444;
+            --accent-purple: #a855f7;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        .card {
+            background-color: var(--bg-secondary);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        .alert-critical { border-left: 4px solid var(--accent-red); }
+        .alert-warning { border-left: 4px solid var(--accent-yellow); }
+        .alert-info { border-left: 4px solid var(--accent-blue); }
+
+        .badge-critical { background-color: var(--accent-red); }
+        .badge-warning { background-color: var(--accent-yellow); color: #000; }
+        .badge-info { background-color: var(--accent-blue); }
+
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: var(--bg-card);
+            border-radius: 3px;
+        }
+
+        .pulse-dot {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            transition: transform 0.2s ease;
+        }
+
+        .alert-enter {
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Header -->
+    <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="text-2xl font-bold text-blue-400">
+                        <span class="text-3xl">🛡️</span> Snort IDS Dashboard
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="pulse-dot w-3 h-3 bg-green-500 rounded-full"></span>
+                        <span class="text-green-400 text-sm font-medium" id="status">Connected</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="generateDemoAlerts()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm font-medium transition">
+                        Generate Demo Alerts
+                    </button>
+                    <button onclick="clearAlerts()" class="px-4 py-2 bg-slate-600 hover:bg-slate-700 rounded-lg text-sm font-medium transition">
+                        Clear
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-6">
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <div class="card p-4 stat-card">
+                <div class="text-slate-400 text-sm font-medium">Total Alerts</div>
+                <div class="text-3xl font-bold text-white mt-1" id="total-alerts">0</div>
+            </div>
+            <div class="card p-4 stat-card border-l-4 border-red-500">
+                <div class="text-slate-400 text-sm font-medium">Critical</div>
+                <div class="text-3xl font-bold text-red-400 mt-1" id="critical-count">0</div>
+            </div>
+            <div class="card p-4 stat-card border-l-4 border-yellow-500">
+                <div class="text-slate-400 text-sm font-medium">Warnings</div>
+                <div class="text-3xl font-bold text-yellow-400 mt-1" id="warning-count">0</div>
+            </div>
+            <div class="card p-4 stat-card border-l-4 border-blue-500">
+                <div class="text-slate-400 text-sm font-medium">Info</div>
+                <div class="text-3xl font-bold text-blue-400 mt-1" id="info-count">0</div>
+            </div>
+            <div class="card p-4 stat-card border-l-4 border-purple-500">
+                <div class="text-slate-400 text-sm font-medium">Unique Sources</div>
+                <div class="text-3xl font-bold text-purple-400 mt-1" id="unique-sources">0</div>
+            </div>
+        </div>
+
+        <!-- Charts and Alerts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Alert Categories Chart -->
+            <div class="card p-4">
+                <h2 class="text-lg font-semibold mb-4">Alert Categories</h2>
+                <div class="h-64">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Top Attackers -->
+            <div class="card p-4">
+                <h2 class="text-lg font-semibold mb-4">Top Source IPs</h2>
+                <div class="space-y-3 max-h-64 overflow-y-auto scrollbar-thin" id="top-sources">
+                    <p class="text-slate-400 text-sm">No data yet...</p>
+                </div>
+            </div>
+
+            <!-- Timeline Chart -->
+            <div class="card p-4">
+                <h2 class="text-lg font-semibold mb-4">Alert Timeline</h2>
+                <div class="h-64">
+                    <canvas id="timelineChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-time Alerts -->
+        <div class="card mt-6 p-4">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold">Real-time Alerts</h2>
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm text-slate-400">Auto-scroll</span>
+                    <input type="checkbox" id="auto-scroll" checked class="rounded">
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="text-left text-sm text-slate-400 border-b border-slate-700">
+                        <tr>
+                            <th class="pb-3 pr-4">Time</th>
+                            <th class="pb-3 pr-4">Severity</th>
+                            <th class="pb-3 pr-4">Category</th>
+                            <th class="pb-3 pr-4">Message</th>
+                            <th class="pb-3 pr-4">Source</th>
+                            <th class="pb-3 pr-4">Destination</th>
+                            <th class="pb-3">Protocol</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts-table" class="text-sm">
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">
+                                Waiting for alerts...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4 text-center">
+                <button onclick="loadMoreAlerts()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm font-medium transition">
+                    Load More
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="container mx-auto px-4 py-6 text-center text-slate-500 text-sm">
+        Network Detection, Inspection & Analysis Lab | ISDI 509 - Data Security & Privacy
+    </footer>
+
+    <script>
+        // State
+        let alerts = [];
+        let categoryStats = {};
+        let sourceStats = {};
+        let ws = null;
+        let categoryChart = null;
+        let timelineChart = null;
+
+        // Initialize Charts
+        function initCharts() {
+            // Category Chart
+            const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+            categoryChart = new Chart(categoryCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: [
+                            '#ef4444', '#f97316', '#eab308', '#22c55e',
+                            '#3b82f6', '#8b5cf6', '#ec4899'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+
+            // Timeline Chart
+            const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+            timelineChart = new Chart(timelineCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Alerts',
+                        data: [],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#334155' },
+                            ticks: { color: '#94a3b8' }
+                        },
+                        y: {
+                            grid: { color: '#334155' },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // WebSocket Connection
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+            ws.onopen = () => {
+                document.getElementById('status').textContent = 'Connected';
+                document.getElementById('status').className = 'text-green-400 text-sm font-medium';
+            };
+
+            ws.onclose = () => {
+                document.getElementById('status').textContent = 'Disconnected';
+                document.getElementById('status').className = 'text-red-400 text-sm font-medium';
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+
+                if (data.type === 'init') {
+                    categoryStats = data.stats.by_category || {};
+                    updateCategoryChart();
+                    data.recent_alerts.forEach(alert => addAlert(alert));
+                    updateStats();
+                }
+
+                if (data.type === 'new_alert') {
+                    addAlert(data.alert);
+                    updateStats();
+                }
+            };
+
+            // Keep alive
+            setInterval(() => {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send('ping');
+                }
+            }, 30000);
+        }
+
+        // Add Alert to Table
+        function addAlert(alert) {
+            alerts.unshift(alert);
+
+            // Update stats
+            const category = alert.category || 'Other';
+            categoryStats[category] = (categoryStats[category] || 0) + 1;
+            sourceStats[alert.src_addr] = (sourceStats[alert.src_addr] || 0) + 1;
+
+            // Update table
+            const table = document.getElementById('alerts-table');
+
+            // Remove "waiting" message if present
+            if (table.querySelector('td[colspan]')) {
+                table.innerHTML = '';
+            }
+
+            const row = document.createElement('tr');
+            row.className = `border-b border-slate-700 hover:bg-slate-800 alert-enter alert-${alert.severity_class}`;
+
+            const severityBadge = getSeverityBadge(alert.priority);
+
+            row.innerHTML = `
+                <td class="py-3 pr-4 text-slate-300">${alert.timestamp}</td>
+                <td class="py-3 pr-4">${severityBadge}</td>
+                <td class="py-3 pr-4 text-slate-300">${alert.category || 'Other'}</td>
+                <td class="py-3 pr-4 text-white font-medium">${alert.msg}</td>
+                <td class="py-3 pr-4 text-slate-300">${alert.src_addr}:${alert.src_port}</td>
+                <td class="py-3 pr-4 text-slate-300">${alert.dst_addr}:${alert.dst_port}</td>
+                <td class="py-3 text-slate-300">${alert.proto}</td>
+            `;
+
+            table.insertBefore(row, table.firstChild);
+
+            // Keep only last 100 rows in table
+            while (table.children.length > 100) {
+                table.removeChild(table.lastChild);
+            }
+
+            // Auto-scroll if enabled
+            if (document.getElementById('auto-scroll').checked) {
+                table.scrollTop = 0;
+            }
+
+            updateCharts();
+        }
+
+        function getSeverityBadge(priority) {
+            if (priority === 1) {
+                return '<span class="px-2 py-1 rounded text-xs font-medium badge-critical text-white">CRITICAL</span>';
+            } else if (priority === 2) {
+                return '<span class="px-2 py-1 rounded text-xs font-medium badge-warning">WARNING</span>';
+            } else {
+                return '<span class="px-2 py-1 rounded text-xs font-medium badge-info text-white">INFO</span>';
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('total-alerts').textContent = alerts.length;
+
+            let critical = 0, warning = 0, info = 0;
+            alerts.forEach(a => {
+                if (a.priority === 1) critical++;
+                else if (a.priority === 2) warning++;
+                else info++;
+            });
+
+            document.getElementById('critical-count').textContent = critical;
+            document.getElementById('warning-count').textContent = warning;
+            document.getElementById('info-count').textContent = info;
+            document.getElementById('unique-sources').textContent = Object.keys(sourceStats).length;
+
+            updateTopSources();
+        }
+
+        function updateTopSources() {
+            const container = document.getElementById('top-sources');
+            const sorted = Object.entries(sourceStats)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (sorted.length === 0) {
+                container.innerHTML = '<p class="text-slate-400 text-sm">No data yet...</p>';
+                return;
+            }
+
+            const maxCount = sorted[0][1];
+
+            container.innerHTML = sorted.map(([ip, count]) => {
+                const width = (count / maxCount) * 100;
+                return `
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-300 font-mono text-sm">${ip}</span>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-24 h-2 bg-slate-700 rounded">
+                                <div class="h-2 bg-red-500 rounded" style="width: ${width}%"></div>
+                            </div>
+                            <span class="text-slate-400 text-sm w-8 text-right">${count}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCharts() {
+            updateCategoryChart();
+            updateTimelineChart();
+        }
+
+        function updateCategoryChart() {
+            const labels = Object.keys(categoryStats);
+            const data = Object.values(categoryStats);
+
+            categoryChart.data.labels = labels;
+            categoryChart.data.datasets[0].data = data;
+            categoryChart.update();
+        }
+
+        function updateTimelineChart() {
+            // Group alerts by minute
+            const timeline = {};
+            alerts.forEach(alert => {
+                const match = alert.timestamp.match(/(\d{2}:\d{2})/);
+                if (match) {
+                    const minute = match[1];
+                    timeline[minute] = (timeline[minute] || 0) + 1;
+                }
+            });
+
+            const sorted = Object.entries(timeline).sort((a, b) => a[0].localeCompare(b[0])).slice(-20);
+
+            timelineChart.data.labels = sorted.map(([time]) => time);
+            timelineChart.data.datasets[0].data = sorted.map(([, count]) => count);
+            timelineChart.update();
+        }
+
+        async function generateDemoAlerts() {
+            try {
+                const response = await fetch('/api/demo/generate', { method: 'POST' });
+                const data = await response.json();
+                console.log(data.message);
+            } catch (error) {
+                console.error('Error generating demo alerts:', error);
+            }
+        }
+
+        function clearAlerts() {
+            alerts = [];
+            categoryStats = {};
+            sourceStats = {};
+            document.getElementById('alerts-table').innerHTML = `
+                <tr>
+                    <td colspan="7" class="py-8 text-center text-slate-400">
+                        Waiting for alerts...
+                    </td>
+                </tr>
+            `;
+            updateStats();
+            updateCharts();
+        }
+
+        async function loadMoreAlerts() {
+            try {
+                const response = await fetch(`/api/alerts?limit=50&offset=${alerts.length}`);
+                const data = await response.json();
+                data.alerts.forEach(alert => {
+                    alert.category = alert.category || categorizeAlert(alert.msg);
+                    alert.severity_class = getSeverityClass(alert.priority);
+                    addAlert(alert);
+                });
+            } catch (error) {
+                console.error('Error loading alerts:', error);
+            }
+        }
+
+        function categorizeAlert(msg) {
+            const msgLower = msg.toLowerCase();
+            if (msgLower.includes('scan')) return 'Scanning';
+            if (msgLower.includes('flood') || msgLower.includes('dos')) return 'DoS Attack';
+            if (msgLower.includes('ssh') || msgLower.includes('brute')) return 'Brute Force';
+            if (msgLower.includes('icmp') || msgLower.includes('ping')) return 'ICMP Activity';
+            return 'Other';
+        }
+
+        function getSeverityClass(priority) {
+            if (priority === 1) return 'critical';
+            if (priority === 2) return 'warning';
+            return 'info';
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            connectWebSocket();
+        });
+    </script>
+</body>
+</html>

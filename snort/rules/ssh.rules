@@ -1,0 +1,21 @@
+# ============================================
+# SSH Brute Force Detection Rules
+# ============================================
+
+# SSH Connection Attempt
+alert tcp any any -> $SSH_SERVERS $SSH_PORTS (msg:"SSH Connection Attempt"; flow:to_server; flags:S; sid:1000020; rev:1; classtype:protocol-command-decode; priority:3;)
+
+# SSH Brute Force Detection - Multiple Connections
+alert tcp any any -> $SSH_SERVERS $SSH_PORTS (msg:"SSH Brute Force Attack - Multiple Connection Attempts"; flow:to_server; flags:S; threshold:type both, track by_src, count 5, seconds 60; sid:1000021; rev:1; classtype:attempted-admin; priority:1;)
+
+# SSH Protocol Version Detection
+alert tcp $SSH_SERVERS $SSH_PORTS -> any any (msg:"SSH Protocol Version Banner"; flow:from_server,established; content:"SSH-"; offset:0; depth:4; sid:1000022; rev:1; classtype:protocol-command-decode; priority:3;)
+
+# Rapid SSH Connections (Automated Attack)
+alert tcp any any -> $SSH_SERVERS $SSH_PORTS (msg:"Rapid SSH Connections - Possible Automated Attack"; flags:S; threshold:type both, track by_src, count 10, seconds 30; sid:1000023; rev:1; classtype:attempted-admin; priority:1;)
+
+# SSH Failed Authentication Pattern
+alert tcp any any -> $SSH_SERVERS $SSH_PORTS (msg:"SSH Failed Authentication Attempt"; flow:to_server,established; content:"Permission denied"; sid:1000024; rev:1; classtype:attempted-admin; priority:2;)
+
+# SSH Root Login Attempt
+alert tcp any any -> $SSH_SERVERS $SSH_PORTS (msg:"SSH Root Login Attempt"; flow:to_server,established; content:"root"; nocase; sid:1000025; rev:1; classtype:attempted-admin; priority:2;)

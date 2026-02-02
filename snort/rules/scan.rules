@@ -1,0 +1,33 @@
+# ============================================
+# Port Scanning Detection Rules
+# ============================================
+
+# TCP SYN Scan Detection (Nmap -sS)
+alert tcp any any -> $HOME_NET any (msg:"TCP SYN Port Scan Detected"; flags:S,12; threshold:type both, track by_src, count 15, seconds 5; sid:1000030; rev:1; classtype:network-scan; priority:2;)
+
+# TCP Connect Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP Connect Scan Detected"; flags:S; threshold:type both, track by_src, count 20, seconds 10; sid:1000031; rev:1; classtype:network-scan; priority:2;)
+
+# TCP FIN Scan Detection (Stealth)
+alert tcp any any -> $HOME_NET any (msg:"TCP FIN Scan Detected - Stealth Scan"; flags:F,12; sid:1000032; rev:1; classtype:network-scan; priority:2;)
+
+# TCP XMAS Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP XMAS Scan Detected"; flags:FPU,12; sid:1000033; rev:1; classtype:network-scan; priority:2;)
+
+# TCP NULL Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP NULL Scan Detected"; flags:0,12; sid:1000034; rev:1; classtype:network-scan; priority:2;)
+
+# UDP Port Scan Detection
+alert udp any any -> $HOME_NET any (msg:"UDP Port Scan Detected"; threshold:type both, track by_src, count 20, seconds 10; sid:1000035; rev:1; classtype:network-scan; priority:2;)
+
+# Nmap OS Detection
+alert tcp any any -> $HOME_NET any (msg:"Nmap OS Detection Probe"; flags:SF; sid:1000036; rev:1; classtype:network-scan; priority:2;)
+
+# ACK Scan Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP ACK Scan Detected"; flags:A,12; threshold:type both, track by_src, count 20, seconds 10; sid:1000037; rev:1; classtype:network-scan; priority:2;)
+
+# Service Version Probe Detection
+alert tcp any any -> $HOME_NET any (msg:"Service Version Probe Detected"; flow:to_server,established; threshold:type both, track by_src, count 5, seconds 30; sid:1000038; rev:1; classtype:network-scan; priority:3;)
+
+# Aggressive Scan Detection (Multiple Types)
+alert tcp any any -> $HOME_NET any (msg:"Aggressive Network Scan Detected"; threshold:type both, track by_src, count 30, seconds 10; sid:1000039; rev:1; classtype:network-scan; priority:1;)

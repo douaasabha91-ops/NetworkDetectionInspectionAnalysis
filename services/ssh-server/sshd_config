@@ -1,0 +1,50 @@
+# SSH Server Configuration for IDS Lab
+# This configuration is intentionally permissive for testing purposes
+
+# Basic settings
+Port 22
+Protocol 2
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+# Host keys
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ecdsa_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+# Authentication settings
+PermitRootLogin no
+PasswordAuthentication yes
+PermitEmptyPasswords no
+ChallengeResponseAuthentication no
+PubkeyAuthentication yes
+
+# Allow more authentication attempts for brute force testing
+MaxAuthTries 10
+MaxSessions 20
+
+# Login grace time (seconds)
+LoginGraceTime 60
+
+# Logging
+SyslogFacility AUTH
+LogLevel VERBOSE
+
+# Allow TCP forwarding for testing
+AllowTcpForwarding yes
+X11Forwarding no
+
+# Keep alive settings
+TCPKeepAlive yes
+ClientAliveInterval 60
+ClientAliveCountMax 3
+
+# Banner (optional)
+Banner none
+
+# Subsystems
+Subsystem sftp /usr/lib/ssh/sftp-server
+
+# Rate limiting disabled for testing
+# (Snort should detect brute force attempts)
+MaxStartups 100:30:200

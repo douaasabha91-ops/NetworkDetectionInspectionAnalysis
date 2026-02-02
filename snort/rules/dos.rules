@@ -1,0 +1,27 @@
+# ============================================
+# DoS/DDoS Detection Rules
+# ============================================
+
+# TCP SYN Flood Detection
+alert tcp any any -> $HOME_NET any (msg:"Possible TCP SYN Flood Attack"; flags:S,12; threshold:type both, track by_dst, count 50, seconds 10; sid:1000010; rev:1; classtype:attempted-dos; priority:1;)
+
+# HTTP Flood Detection
+alert tcp any any -> $HTTP_SERVERS $HTTP_PORTS (msg:"HTTP Flood Attack Detected"; flow:to_server,established; content:"GET"; http_method; threshold:type both, track by_src, count 30, seconds 10; sid:1000011; rev:1; classtype:attempted-dos; priority:1;)
+
+# Slowloris Attack Detection (X-a header)
+alert tcp any any -> $HTTP_SERVERS $HTTP_PORTS (msg:"Possible Slowloris Attack - Keep-Alive Header"; flow:to_server,established; content:"X-a:"; nocase; threshold:type both, track by_src, count 3, seconds 60; sid:1000012; rev:1; classtype:attempted-dos; priority:2;)
+
+# UDP Flood Detection
+alert udp any any -> $HOME_NET any (msg:"UDP Flood Attack Detected"; threshold:type both, track by_dst, count 100, seconds 10; sid:1000013; rev:1; classtype:attempted-dos; priority:1;)
+
+# ICMP Flood Detection
+alert icmp any any -> $HOME_NET any (msg:"ICMP Flood Attack Detected"; threshold:type both, track by_src, count 50, seconds 10; sid:1000014; rev:1; classtype:attempted-dos; priority:1;)
+
+# Land Attack Detection (src=dst)
+alert ip any any -> $HOME_NET any (msg:"LAND Attack Detected - Source equals Destination"; sameip; sid:1000015; rev:1; classtype:attempted-dos; priority:1;)
+
+# TCP RST Flood Detection
+alert tcp any any -> $HOME_NET any (msg:"TCP RST Flood Detected"; flags:R; threshold:type both, track by_dst, count 50, seconds 10; sid:1000016; rev:1; classtype:attempted-dos; priority:2;)
+
+# HTTP POST Flood
+alert tcp any any -> $HTTP_SERVERS $HTTP_PORTS (msg:"HTTP POST Flood Detected"; flow:to_server,established; content:"POST"; http_method; threshold:type both, track by_src, count 20, seconds 10; sid:1000017; rev:1; classtype:attempted-dos; priority:1;)

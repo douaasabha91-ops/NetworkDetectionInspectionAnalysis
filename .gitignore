@@ -1,0 +1,9 @@
+
+echo "node_modules/
+__pycache__/
+*.pyc
+.env
+snort_logs/
+*.log
+postgres_data/
+redis_data/" > .gitignore

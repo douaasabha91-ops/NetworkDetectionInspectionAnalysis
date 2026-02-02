@@ -1,0 +1,171 @@
+version: '3.8'
+
+services:
+  # ============================================
+  # SNORT IDS/IPS Container
+  # ============================================
+  snort:
+    build:
+      context: ./snort
+      dockerfile: Dockerfile
+    container_name: snort-ids
+    hostname: snort
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.10
+    volumes:
+      - ./snort/snort.lua:/etc/snort/snort.lua:ro
+      - ./snort/rules:/etc/snort/rules:ro
+      - snort_logs:/var/log/snort
+    environment:
+      - SNORT_HOME_NET=172.20.0.0/24
+    restart: unless-stopped
+    depends_on:
+      - webserver
+      - ssh-server
+
+  # ============================================
+  # Protected Web Server
+  # ============================================
+  webserver:
+    build:
+      context: ./services/webserver
+      dockerfile: Dockerfile
+    container_name: protected-webserver
+    hostname: webserver
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.20
+    ports:
+      - "8081:80"
+    volumes:
+      - ./services/webserver/html:/var/www/html:ro
+    restart: unless-stopped
+
+  # ============================================
+  # Protected SSH Server
+  # ============================================
+  ssh-server:
+    build:
+      context: ./services/ssh-server
+      dockerfile: Dockerfile
+    container_name: protected-ssh
+    hostname: sshserver
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.30
+    ports:
+      - "2222:22"
+    restart: unless-stopped
+
+  # ============================================
+  # Attack Generator Container
+  # ============================================
+  attacker:
+    build:
+      context: ./attacker
+      dockerfile: Dockerfile
+    container_name: attacker
+    hostname: attacker
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.100
+    volumes:
+      - ./attacker/scripts:/opt/scripts:ro
+      - ./attacker/wordlists:/opt/wordlists:ro
+    stdin_open: true
+    tty: true
+    depends_on:
+      - snort
+      - webserver
+      - ssh-server
+
+  # ============================================
+  # Visualization Dashboard
+  # ============================================
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: dashboard
+    hostname: dashboard
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.50
+    ports:
+      - "8080:8080"
+    volumes:
+      - snort_logs:/var/log/snort:ro
+    environment:
+      - SNORT_LOG_PATH=/var/log/snort
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - DATABASE_URL=postgresql://snort:snortpass@postgres:5432/snort_alerts
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - snort
+      - redis
+      - postgres
+    restart: unless-stopped
+
+  # ============================================
+  # Redis for Real-time Alert Queue
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    hostname: redis
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.51
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  # ============================================
+  # PostgreSQL for Alert Storage
+  # ============================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    hostname: postgres
+    networks:
+      ids_network:
+        ipv4_address: 172.20.0.52
+    environment:
+      - POSTGRES_DB=snort_alerts
+      - POSTGRES_USER=snort
+      - POSTGRES_PASSWORD=snortpass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    restart: unless-stopped
+
+# ============================================
+# Networks
+# ============================================
+networks:
+  ids_network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.20.0.0/24
+          gateway: 172.20.0.1
+
+# ============================================
+# Volumes
+# ============================================
+volumes:
+  snort_logs:
+    driver: local
+  redis_data:
+    driver: local
+  postgres_data:
+    driver: local

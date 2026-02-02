@@ -1,0 +1,24 @@
+# ============================================
+# ICMP Detection Rules
+# ============================================
+
+# ICMP Echo Request Detection (Ping)
+alert icmp any any -> $HOME_NET any (msg:"ICMP Echo Request (Ping)"; itype:8; sid:1000001; rev:1; classtype:icmp-event; priority:3;)
+
+# ICMP Echo Reply
+alert icmp $HOME_NET any -> any any (msg:"ICMP Echo Reply"; itype:0; sid:1000002; rev:1; classtype:icmp-event; priority:3;)
+
+# Ping Sweep Detection (multiple hosts)
+alert icmp any any -> $HOME_NET any (msg:"ICMP Ping Sweep Detected"; itype:8; threshold:type both, track by_src, count 5, seconds 10; sid:1000003; rev:1; classtype:network-scan; priority:2;)
+
+# Ping of Death (oversized ICMP)
+alert icmp any any -> $HOME_NET any (msg:"Possible Ping of Death Attack"; dsize:>800; sid:1000004; rev:1; classtype:attempted-dos; priority:1;)
+
+# ICMP Timestamp Request (Reconnaissance)
+alert icmp any any -> $HOME_NET any (msg:"ICMP Timestamp Request"; itype:13; sid:1000005; rev:1; classtype:network-scan; priority:3;)
+
+# ICMP Address Mask Request (Reconnaissance)
+alert icmp any any -> $HOME_NET any (msg:"ICMP Address Mask Request"; itype:17; sid:1000006; rev:1; classtype:network-scan; priority:3;)
+
+# ICMP Destination Unreachable (Port Scan Response)
+alert icmp $HOME_NET any -> any any (msg:"ICMP Destination Unreachable - Port Scan Response"; itype:3; sid:1000007; rev:1; classtype:network-scan; priority:3;)
